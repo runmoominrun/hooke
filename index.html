@@ -1,0 +1,1169 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Закон Гука</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Segoe UI", Arial, sans-serif;
+    background: radial-gradient(circle at 50% 0%, #2a3350 0%, #141824 70%);
+    color: #f2f6ff;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 100vh;
+    padding: 0 12px;
+    position: relative;
+    touch-action: manipulation;
+  }
+
+  h1 {
+    font-size: 32px;
+    font-weight: 900;
+    margin: 16px 0;
+    background: linear-gradient(90deg, #4D8BFF, #9B59FF, #FF6A3D);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    letter-spacing: 1px;
+    text-align: center;
+  }
+
+  #topRow {
+    width: 1240px;
+    max-width: 97vw;
+    display: flex;
+    gap: 14px;
+    align-items: stretch;
+  }
+  #canvasWrap {
+    flex: 1 1 auto;
+    min-width: 0;
+    background: linear-gradient(180deg, #f4f8ff 0%, #dde8f7 60%, #cfdef2 100%);
+    border-radius: 14px;
+    box-shadow: 0 10px 40px rgba(0,0,0,.6), 0 0 0 2px rgba(255,255,255,.08);
+    overflow: hidden;
+    display: flex;
+    position: relative;
+  }
+  #canvasWrap canvas {
+    width: 100%;
+    height: auto;
+    display: block;
+    cursor: grab;
+    touch-action: none;
+  }
+  #canvasWrap canvas.dragging { cursor: grabbing; }
+
+  #sceneResetBtn {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.85);
+    border: 2px solid #4D8BFF;
+    color: #4D8BFF;
+    font-size: 22px;
+    font-weight: bold;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.25s ease;
+    box-shadow: 0 4px 12px rgba(77, 139, 255, 0.3);
+    z-index: 5;
+    backdrop-filter: blur(4px);
+  }
+  #sceneResetBtn:hover {
+    background: #4D8BFF;
+    color: #fff;
+    transform: rotate(180deg) scale(1.08);
+    box-shadow: 0 6px 18px rgba(77, 139, 255, 0.5);
+  }
+  #sceneResetBtn:active {
+    transform: rotate(180deg) scale(0.95);
+  }
+  #sceneResetBtn.animating {
+    pointer-events: none;
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  #graphWrap {
+    flex: 0 0 380px;
+    display: flex;
+    flex-direction: column;
+    background: linear-gradient(180deg, #2b3450 0%, #1e2537 100%);
+    border-radius: 14px;
+    box-shadow: 0 6px 24px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.06);
+    padding: 10px 10px 8px;
+    gap: 6px;
+  }
+  #graphWrap canvas {
+    flex: 1 1 auto;
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    background: #141824;
+    border-radius: 10px;
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.06);
+    cursor: pointer;
+    touch-action: none;
+  }
+  #graphHint { font-size: 13px; color: #8a97b5; text-align: center; flex: 0 0 auto; }
+
+  #bottomRow {
+    width: 1240px;
+    max-width: 97vw;
+    display: flex;
+    gap: 14px;
+    margin: 14px 0 26px;
+  }
+  .panel {
+    flex: 1 1 50%;
+    background: linear-gradient(180deg, #2b3450 0%, #1e2537 100%);
+    border-radius: 12px;
+    padding: 18px 22px;
+    box-shadow: 0 6px 24px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.06);
+    font-size: 20px;
+    line-height: 1.6;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    position: relative;
+  }
+  
+  #lawPanel { justify-content: center; align-items: flex-start; }
+  #lawPanel .general { color: #F47856; font-weight: bold; font-size: 26px; text-align: center; width: 100%; }
+  #lawPanel .note { color: #ffffff; font-size: 15px; white-space: nowrap; width: 100%; text-align: center; margin-bottom: 10px;}
+  #lawPanel .kform { color: #ffffff; font-weight: 600; font-size: 22px; display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; width: 100%; }
+
+  #taskPanel .title { font-size: 22px; font-weight: bold; color: #fff; }
+  .task-controls { display: flex; gap: 10px; align-items: center; margin-top: 5px; flex-wrap: wrap; }
+  .task-btn {
+    background: #4D8BFF; color: #fff; border: none; border-radius: 8px;
+    padding: 8px 16px; font-size: 16px; font-weight: bold; cursor: pointer;
+    transition: 0.2s; box-shadow: 0 4px 10px rgba(77,139,255,.3);
+  }
+  .task-btn:hover { background: #6EA0FF; transform: translateY(-1px); }
+  .task-btn:active { transform: translateY(1px); }
+  .task-btn.valid { background: #00C894; box-shadow: 0 4px 10px rgba(0,200,148,.3); }
+  .task-btn.valid:hover { background: #22E6A8; }
+  
+  .refresh-btn {
+    background: #3b4766; color: #fff; border: none; border-radius: 50%;
+    width: 40px; height: 40px; font-size: 20px; font-weight: bold;
+    cursor: pointer; display: flex; align-items: center; justify-content: center;
+    transition: 0.2s; position: absolute; top: 18px; right: 22px;
+  }
+  .refresh-btn:hover { background: #556594; transform: rotate(45deg); }
+  
+  .task-formula {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+    font-weight: bold; font-size: 22px; margin: 10px 0;
+    color: #f2f6ff;
+  }
+  .task-formula input {
+    width: 90px; background: transparent; border: 2px solid #556594;
+    border-radius: 6px; color: #fff; font-size: 20px; text-align: center;
+    font-family: inherit; font-weight: bold; outline: none;
+  }
+  .task-formula input:focus { border-color: #4D8BFF; }
+  .task-formula .unit { color: #a7b4cf; font-size: 18px; font-weight: normal; }
+
+  .msg { font-size: 18px; font-weight: bold; text-align: center; height: 24px; margin-top: -5px; }
+  .msg.error { color: #FF6A3D; }
+  .msg.success { color: #00E6A8; }
+
+  .frac {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    vertical-align: middle;
+    margin: 0 6px;
+    line-height: 1.15;
+    font-size: 22px;
+  }
+  .frac .num, .frac .den { padding: 0 8px; }
+  .frac .bar { width: 100%; height: 3px; background: currentColor; margin: 2px 0; }
+
+  @keyframes flashGreen { 0% { background: rgba(0,200,148,0.3); } 100% { background: transparent; } }
+  @keyframes flashRed { 0% { background: rgba(255,106,61,0.3); } 100% { background: transparent; } }
+  .flash-green { animation: flashGreen 0.5s ease-out 3; }
+  .flash-red { animation: flashRed 0.5s ease-out 3; }
+
+  #author {
+    position: fixed; bottom: 8px; left: 12px;
+    font-size: 16px; color: #6a7a9a; user-select: none; z-index: 10;
+  }
+
+  @media (max-width: 900px) {
+    #topRow, #bottomRow { flex-direction: column; }
+    #graphWrap { flex: 0 0 auto; height: 300px; }
+    .panel { flex: 1 1 auto; }
+  }
+</style>
+</head>
+<body>
+
+<h1>Закон Гука</h1>
+
+<div id="topRow">
+  <div id="canvasWrap">
+    <canvas id="scene" width="820" height="500"></canvas>
+    <button id="sceneResetBtn" title="Отпустить пружину (сброс)">↻</button>
+  </div>
+  <div id="graphWrap">
+    <canvas id="graph" width="360" height="440"></canvas>
+    <div id="graphHint">Показаны модули значений</div>
+  </div>
+</div>
+
+<div id="bottomRow">
+  <div id="lawPanel" class="panel">
+    <div id="lawHeader" class="general">F<sub>упр</sub> = k · x</div>
+    <div id="lawNote" class="note">F<sub>упр</sub> — сила упругости, Н; k — жёсткость, Н/м; x — растяжение/сжатие, м.</div>
+    <div class="kform" id="kFormula">k =
+      <span class="frac">
+        <span class="num">F<sub>упр</sub></span>
+        <span class="bar"></span>
+        <span class="den">x</span>
+      </span>
+      = <span id="kAnswer" style="display:inline-flex; align-items:center; gap:5px;"></span>
+    </div>
+  </div>
+
+  <div id="taskPanel" class="panel">
+    <button id="btnRefresh" class="refresh-btn" style="display:none;" title="Сброс">↻</button>
+    <div class="title">Проверочное задание</div>
+    <div class="task-controls">
+      <button id="btnStart" class="task-btn">Старт</button>
+    </div>
+    <div id="taskContent" style="display:none; flex-direction:column;">
+      <div class="task-formula" id="taskFormula">
+        k = 
+        <span class="frac">
+          <span class="num"><input type="text" id="inputF" placeholder="F" inputmode="decimal" step="0.01" pattern="[0-9.,]*"></span>
+          <span class="bar"></span>
+          <span class="den"><input type="text" id="inputX" placeholder="x" inputmode="decimal" step="0.01" pattern="[0-9.,]*"></span>
+        </span>
+        = <input type="text" id="inputK" placeholder="k" inputmode="decimal" step="0.01" pattern="[0-9.,]*"> <span class="unit">Н/м</span>
+        <button id="btnCheck" class="task-btn valid" style="margin-left: 10px;">Проверить</button>
+      </div>
+      <div id="taskMsg" class="msg"></div>
+    </div>
+  </div>
+</div>
+
+<div id="author">АлексеЕВа</div>
+
+<script>
+(function(){
+  "use strict";
+
+  const state = {
+    x: 0,
+    k: 100,
+    F: 0,
+    pointClicked: false,
+    mode: 'explore',
+    animating: false,
+    animStartTime: 0,
+    animStartX: 0,
+    animOmega: 0,
+    animGamma: 1.8,
+  };
+
+  const scene = document.getElementById('scene');
+  const sctx = scene.getContext('2d');
+  const graph = document.getElementById('graph');
+  const gctx = graph.getContext('2d');
+  const sceneResetBtn = document.getElementById('sceneResetBtn');
+  
+  const lawHeader = document.getElementById('lawHeader');
+  const lawNote = document.getElementById('lawNote');
+  const kAnswer = document.getElementById('kAnswer');
+
+  const btnStart = document.getElementById('btnStart');
+  const btnCheck = document.getElementById('btnCheck');
+  const btnRefresh = document.getElementById('btnRefresh');
+  const taskContent = document.getElementById('taskContent');
+  const inputF = document.getElementById('inputF');
+  const inputX = document.getElementById('inputX');
+  const inputK = document.getElementById('inputK');
+  const taskMsg = document.getElementById('taskMsg');
+  const taskPanel = document.getElementById('taskPanel');
+
+  const W = scene.width, H = scene.height;
+  const wallX = 90;
+  const axisY = H - 110; 
+  const springY = H / 2 - 55; 
+  
+  const coilCount = 18;
+  const coilsWidth = 50;
+  const naturalLen = 330;
+  const endXBase = wallX + naturalLen;
+  const equilibriumX = endXBase;
+  const pxPerMeter = 300;
+  const FORCE_PX_PER_N = 1.2;
+  const F_MAX_GRAPH = 100;
+  const X_MAX_GRAPH = 1;
+
+  const sliderY = H - 40;
+  const sliderStartX = W - 340;
+  const sliderEndX = W - 40;
+  const sliderTrackW = sliderEndX - sliderStartX;
+  const SLIDER_K_MIN = 50;
+  const SLIDER_K_MAX = 200;
+
+  /* ---------- ФИЛЬТРАЦИЯ ВВОДА В ПОЛЯ ЗАДАНИЯ ---------- */
+  // Разрешены только цифры, точка и запятая. Буквы, минус и прочие символы блокируются.
+  function sanitizeNumericInput(inputEl) {
+    inputEl.addEventListener('input', () => {
+      // Удаляем всё, кроме цифр, точки и запятой
+      const cleaned = inputEl.value.replace(/[^0-9.,]/g, '');
+      if (cleaned !== inputEl.value) {
+        inputEl.value = cleaned;
+      }
+    });
+    // Блокируем ввод знака минуса на уровне клавиатуры
+    inputEl.addEventListener('keydown', (e) => {
+      // Разрешаем служебные клавиши: Backspace, Delete, Tab, Escape, Enter, стрелки, Home, End
+      if (
+        e.key === 'Backspace' || e.key === 'Delete' || e.key === 'Tab' ||
+        e.key === 'Escape' || e.key === 'Enter' ||
+        e.key.startsWith('Arrow') || e.key === 'Home' || e.key === 'End' ||
+        // Разрешаем Ctrl+A/C/V/X
+        (e.ctrlKey || e.metaKey) && ['a','c','v','x'].includes(e.key.toLowerCase())
+      ) {
+        return;
+      }
+      // Блокируем минус, плюс и любые буквы
+      if (e.key === '-' || e.key === '+' || e.key === 'e' || e.key === 'E') {
+        e.preventDefault();
+        return;
+      }
+      // Разрешаем только цифры, точку, запятую
+      if (!/^[0-9.,]$/.test(e.key)) {
+        e.preventDefault();
+      }
+    });
+    // Блокируем вставку невалидного текста
+    inputEl.addEventListener('paste', (e) => {
+      const paste = (e.clipboardData || window.clipboardData).getData('text');
+      if (!/^[0-9.,\s]*$/.test(paste)) {
+        e.preventDefault();
+        const cleaned = paste.replace(/[^0-9.,]/g, '');
+        if (cleaned) {
+          // Вставляем только очищенную часть
+          const start = inputEl.selectionStart;
+          const end = inputEl.selectionEnd;
+          inputEl.value = inputEl.value.slice(0, start) + cleaned + inputEl.value.slice(end);
+          inputEl.selectionStart = inputEl.selectionEnd = start + cleaned.length;
+        }
+      }
+    });
+  }
+  sanitizeNumericInput(inputF);
+  sanitizeNumericInput(inputX);
+  sanitizeNumericInput(inputK);
+
+  const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  function playSound(type) {
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const t = audioCtx.currentTime;
+    const gain = audioCtx.createGain();
+    gain.connect(audioCtx.destination);
+    gain.gain.setValueAtTime(0, t);
+
+    if (type === 'success') {
+      const freqs = [523.25, 659.25, 783.99];
+      freqs.forEach((f, i) => {
+        const osc = audioCtx.createOscillator();
+        osc.type = 'sine';
+        osc.frequency.value = f;
+        osc.connect(gain);
+        osc.start(t + i * 0.08);
+        osc.stop(t + 0.8);
+      });
+      gain.gain.linearRampToValueAtTime(0.2, t + 0.05);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.8);
+    } else {
+      const osc = audioCtx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(392.00, t);
+      osc.frequency.exponentialRampToValueAtTime(261.63, t + 0.4);
+      osc.connect(gain);
+      osc.start(t);
+      osc.stop(t + 0.5);
+      gain.gain.linearRampToValueAtTime(0.15, t + 0.05);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
+    }
+  }
+
+  function fmt(v, d){ return v.toFixed(d).replace('.', ','); }
+  function clamp(v, a, b){ return Math.max(a, Math.min(b, v)); }
+
+  function updateUI(){
+    if (state.mode === 'task') {
+      lawHeader.innerHTML = 'Коэффициент жёсткости равен';
+      lawNote.innerHTML = '';
+    } else {
+      lawHeader.innerHTML = 'F<sub>упр</sub> = k · x';
+      lawNote.innerHTML = 'F<sub>упр</sub> — сила упругости, Н; k — жёсткость, Н/м; x — растяжение/сжатие, м.';
+    }
+
+    if (state.pointClicked && Math.abs(state.x) > 1e-6 && state.mode === 'explore'){
+      kAnswer.innerHTML =
+        '<span class="frac" style="font-size:20px; margin:0 2px; font-weight:600;">' +
+          '<span class="num" style="color:#ffffff">' + Math.round(state.F) + ' Н</span>' +
+          '<span class="bar" style="background:#ffffff"></span>' +
+          '<span class="den" style="color:#ffffff">' + fmt(Math.abs(state.x), 2) + ' м</span>' +
+        '</span>' +
+        ' = <span style="color:#ffffff; margin-left:6px; font-weight:600;">' + Math.round(state.k) + ' Н/м</span>';
+    } else {
+      kAnswer.innerHTML = '';
+    }
+
+    if (state.animating) {
+      sceneResetBtn.classList.add('animating');
+    } else {
+      sceneResetBtn.classList.remove('animating');
+    }
+
+    drawScene();
+    drawGraph();
+  }
+
+  function setFromX(newX){
+    state.x = clamp(newX, -1, 1);
+    state.F = state.k * Math.abs(state.x);
+    state.pointClicked = false;
+    updateUI();
+  }
+  
+  function setK(newK){
+    if (state.animating) {
+      state.animating = false;
+    }
+    state.k = newK;
+    state.F = state.k * Math.abs(state.x);
+    state.pointClicked = false;
+    updateUI();
+  }
+
+  /* ---------- АНИМАЦИЯ КОЛЕБАНИЙ ---------- */
+  function startOscillation() {
+    if (state.animating) return;
+    if (state.mode !== 'explore') return;
+    
+    if (Math.abs(state.x) < 0.01) {
+      state.x = 0;
+      state.F = 0;
+      updateUI();
+      return;
+    }
+    
+    state.animating = true;
+    state.animStartTime = performance.now();
+    state.animStartX = state.x;
+    state.animOmega = 6 * Math.sqrt(state.k / 100);
+    state.pointClicked = false;
+    
+    requestAnimationFrame(animationLoop);
+  }
+
+  function animationLoop(now) {
+    if (!state.animating) return;
+    
+    const t = (now - state.animStartTime) / 1000;
+    const decay = Math.exp(-state.animGamma * t);
+    const newX = state.animStartX * decay * Math.cos(state.animOmega * t);
+    
+    if (Math.abs(newX) < 0.003 && decay < 0.05) {
+      state.x = 0;
+      state.F = 0;
+      state.animating = false;
+      updateUI();
+      return;
+    }
+    
+    state.x = clamp(newX, -1, 1);
+    state.F = state.k * Math.abs(state.x);
+    
+    updateUI();
+    requestAnimationFrame(animationLoop);
+  }
+
+  function stopOscillation() {
+    state.animating = false;
+  }
+
+  /* ---------- СЦЕНА ---------- */
+  function drawScene(){
+    sctx.clearRect(0, 0, W, H);
+    
+    const bg = sctx.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, '#f7fbff');
+    bg.addColorStop(0.55, '#e8f1fc');
+    bg.addColorStop(1, '#d6e4f5');
+    sctx.fillStyle = bg;
+    sctx.fillRect(0, 0, W, H);
+
+    sctx.fillStyle = 'rgba(100, 120, 150, 0.08)';
+    for (let gx = 0; gx < W; gx += 30) {
+      for (let gy = 0; gy < H; gy += 30) {
+        sctx.beginPath();
+        sctx.arc(gx, gy, 1.2, 0, Math.PI * 2);
+        sctx.fill();
+      }
+    }
+
+    const glow = sctx.createRadialGradient(wallX + naturalLen / 2, springY, 20, wallX + naturalLen / 2, springY, 340);
+    glow.addColorStop(0, 'rgba(255,255,255,.7)');
+    glow.addColorStop(1, 'rgba(255,255,255,0)');
+    sctx.fillStyle = glow;
+    sctx.fillRect(0, 0, W, H);
+
+    drawSupport3D(wallX, springY);
+
+    sctx.strokeStyle = '#222222';
+    sctx.lineWidth = 3;
+    sctx.beginPath();
+    sctx.moveTo(wallX, axisY);
+    sctx.lineTo(W - 24, axisY);
+    sctx.stroke();
+    sctx.fillStyle = '#222222';
+    sctx.beginPath();
+    sctx.moveTo(W - 24, axisY);
+    sctx.lineTo(W - 40, axisY - 8);
+    sctx.lineTo(W - 40, axisY + 8);
+    sctx.closePath();
+    sctx.fill();
+
+    sctx.strokeStyle = 'rgba(0,0,0,.15)';
+    sctx.setLineDash([7, 7]);
+    sctx.lineWidth = 2;
+    sctx.beginPath();
+    sctx.moveTo(wallX, springY);
+    sctx.lineTo(W - 34, springY);
+    sctx.stroke();
+    sctx.setLineDash([]);
+
+    const endX = endXBase + state.x * pxPerMeter;
+
+    drawSpring3D(wallX, springY, endX, coilCount, coilsWidth);
+
+    sctx.fillStyle = '#222222';
+    sctx.beginPath();
+    sctx.arc(equilibriumX, axisY, 6, 0, Math.PI * 2);
+    sctx.fill();
+    sctx.font = 'bold 18px "Segoe UI", Arial';
+    sctx.textAlign = 'center';
+    sctx.textBaseline = 'top';
+    sctx.fillText('0', equilibriumX, axisY + 10);
+
+    sctx.strokeStyle = '#3366FF';
+    sctx.setLineDash([6, 6]);
+    sctx.lineWidth = 2;
+    sctx.beginPath();
+    sctx.moveTo(endX, springY);
+    sctx.lineTo(endX, axisY);
+    sctx.stroke();
+    sctx.setLineDash([]);
+
+    const fAbs = state.F;
+    const signX = state.x < 0 ? -1 : 1;
+
+    if (Math.abs(state.x) > 0.005){
+      drawArrow3D(equilibriumX, axisY - 30, endX, axisY - 30, '#3366FF', '#1E3D99', 10);
+      drawVecLabel('x = ' + fmt(state.x, 2) + ' м',
+                   (equilibriumX + endX) / 2, axisY - 54, '#3366FF');
+
+      if (fAbs > 0.005){
+        const arrowY = springY - 110;
+        const fLen = clamp(fAbs * FORCE_PX_PER_N, 24, 130);
+
+        drawArrow3D(endX, arrowY, endX + signX * fLen, arrowY, '#333333', '#000000', 11);
+        drawVecLabel('F = ' + Math.round(fAbs) + ' Н',
+                     endX + signX * fLen / 2, arrowY - 24, '#333333');
+
+        drawArrow3D(endX, arrowY + 50, endX - signX * fLen, arrowY + 50, '#F47856', '#B8452A', 11);
+        drawVecLabel('Fупр = ' + Math.round(fAbs) + ' Н',
+                     endX - signX * fLen / 2, arrowY + 50 + 26, '#F47856');
+      }
+    }
+
+    sctx.save();
+    const rg = sctx.createRadialGradient(endX - 4, springY - 4, 2, endX, springY, 14);
+    rg.addColorStop(0, '#ffffff');
+    rg.addColorStop(0.4, '#d0d5dd');
+    rg.addColorStop(1, '#6b7280');
+    sctx.fillStyle = rg;
+    sctx.beginPath();
+    sctx.arc(endX, springY, 14, 0, Math.PI * 2);
+    sctx.fill();
+    sctx.restore();
+
+    if (state.mode === 'explore') {
+      drawSceneSlider();
+    } else {
+      sctx.fillStyle = '#222222';
+      sctx.font = 'bold 20px "Segoe UI", Arial';
+      sctx.textAlign = 'right';
+      sctx.textBaseline = 'bottom';
+      sctx.fillText('Жёсткость пружины: ?', W - 40, H - 20);
+    }
+  }
+
+  function drawSpring3D(x0, y, x1, coils, amp){
+    const len = x1 - x0;
+    const dir = len >= 0 ? 1 : -1;
+    const absLen = Math.abs(len);
+    const lead = Math.min(44, absLen * 0.12);
+    const coilLen = Math.max(12, absLen - lead * 2);
+    const seg = coilLen / coils;
+
+    function tracePath(offsetY, offsetX){
+      sctx.beginPath();
+      sctx.moveTo(x0 + offsetX, y + offsetY);
+      sctx.lineTo(x0 + dir * lead + offsetX, y + offsetY);
+      for (let i = 0; i < coils; i++){
+        const cx1 = x0 + dir * (lead + i * seg + seg * 0.5) + offsetX;
+        const cx2 = x0 + dir * (lead + (i + 1) * seg) + offsetX;
+        sctx.quadraticCurveTo(cx1, y + amp + offsetY, cx2, y + offsetY);
+      }
+      sctx.lineTo(x1 + offsetX, y + offsetY);
+    }
+
+    sctx.save();
+    sctx.strokeStyle = 'rgba(30,45,75,.25)';
+    sctx.lineWidth = 12;
+    sctx.lineJoin = 'round';
+    sctx.lineCap = 'round';
+    tracePath(10, 5);
+    sctx.stroke();
+    sctx.restore();
+
+    sctx.strokeStyle = '#3a4556';
+    sctx.lineWidth = 11;
+    sctx.lineJoin = 'round';
+    sctx.lineCap = 'round';
+    tracePath(2, 1);
+    sctx.stroke();
+
+    const grd = sctx.createLinearGradient(0, y - amp, 0, y + amp);
+    grd.addColorStop(0, '#8b95a5');
+    grd.addColorStop(0.3, '#e8ecf2');
+    grd.addColorStop(0.6, '#b8c0cc');
+    grd.addColorStop(1, '#5a6473');
+    sctx.strokeStyle = grd;
+    sctx.lineWidth = 9;
+    tracePath(0, 0);
+    sctx.stroke();
+
+    sctx.strokeStyle = 'rgba(255,255,255,.7)';
+    sctx.lineWidth = 2.5;
+    tracePath(-2, -0.5);
+    sctx.stroke();
+  }
+
+  function drawSceneSlider() {
+    sctx.fillStyle = '#222222';
+    sctx.font = 'bold 16px "Segoe UI", Arial';
+    sctx.textAlign = 'left';
+    sctx.textBaseline = 'bottom';
+    
+    sctx.fillText('Жёсткость пружины (Н/м):', sliderStartX, sliderY - 16);
+    
+    sctx.textAlign = 'right';
+    sctx.fillText(Math.round(state.k), sliderEndX, sliderY - 16);
+
+    sctx.strokeStyle = '#b0bec5';
+    sctx.lineWidth = 8;
+    sctx.lineCap = 'round';
+    sctx.beginPath();
+    sctx.moveTo(sliderStartX, sliderY);
+    sctx.lineTo(sliderEndX, sliderY);
+    sctx.stroke();
+
+    const p = (state.k - SLIDER_K_MIN) / (SLIDER_K_MAX - SLIDER_K_MIN);
+    const thumbX = sliderStartX + p * sliderTrackW;
+    
+    sctx.strokeStyle = '#F47856';
+    sctx.lineWidth = 8;
+    sctx.beginPath();
+    sctx.moveTo(sliderStartX, sliderY);
+    sctx.lineTo(thumbX, sliderY);
+    sctx.stroke();
+
+    sctx.fillStyle = '#ffffff';
+    sctx.strokeStyle = '#F47856';
+    sctx.lineWidth = 4;
+    sctx.beginPath();
+    sctx.arc(thumbX, sliderY, 10, 0, Math.PI * 2);
+    sctx.fill();
+    sctx.stroke();
+  }
+
+  /* ---------- ВЗАИМОДЕЙСТВИЕ ---------- */
+  let isDraggingSpring = false;
+  let isDraggingSlider = false;
+
+  function getMousePos(e) {
+    const rect = scene.getBoundingClientRect();
+    return {
+      x: (e.clientX - rect.left) * (scene.width / rect.width),
+      y: (e.clientY - rect.top) * (scene.height / rect.height)
+    };
+  }
+
+  function getTouchPos(e) {
+    const rect = scene.getBoundingClientRect();
+    const touch = e.touches[0];
+    return {
+      x: (touch.clientX - rect.left) * (scene.width / rect.width),
+      y: (touch.clientY - rect.top) * (scene.height / rect.height)
+    };
+  }
+
+  function handleSceneDrag(mx, my) {
+    if (isDraggingSlider && state.mode === 'explore') {
+      const p = clamp((mx - sliderStartX) / sliderTrackW, 0, 1);
+      const newK = Math.round((SLIDER_K_MIN + p * (SLIDER_K_MAX - SLIDER_K_MIN)) / 10) * 10;
+      setK(clamp(newK, SLIDER_K_MIN, SLIDER_K_MAX));
+    } else if (isDraggingSpring && state.mode === 'explore') {
+      const dx = mx - endXBase;
+      setFromX(clamp(dx / pxPerMeter, -1, 1));
+    }
+  }
+
+  scene.addEventListener('mousedown', (e) => {
+    if (state.mode !== 'explore') return;
+    if (state.animating) return;
+    const pos = getMousePos(e);
+    
+    if (pos.y > sliderY - 30 && pos.y < sliderY + 30 && pos.x > sliderStartX && pos.x < sliderEndX) {
+      isDraggingSlider = true;
+      scene.classList.add('dragging');
+      handleSceneDrag(pos.x, pos.y);
+      return;
+    }
+
+    const endXSpring = endXBase + state.x * pxPerMeter;
+    if (Math.abs(pos.x - endXSpring) < 40){
+      isDraggingSpring = true;
+      scene.classList.add('dragging');
+      e.preventDefault();
+    }
+  });
+
+  window.addEventListener('mousemove', (e) => {
+    if (!isDraggingSpring && !isDraggingSlider) return;
+    const pos = getMousePos(e);
+    handleSceneDrag(pos.x, pos.y);
+  });
+
+  window.addEventListener('mouseup', () => {
+    isDraggingSpring = false;
+    isDraggingSlider = false;
+    scene.classList.remove('dragging');
+  });
+
+  scene.addEventListener('touchstart', (e) => {
+    if (state.mode !== 'explore') return;
+    if (state.animating) return;
+    const pos = getTouchPos(e);
+    
+    if (pos.y > sliderY - 30 && pos.y < sliderY + 30 && pos.x > sliderStartX && pos.x < sliderEndX) {
+      isDraggingSlider = true;
+      handleSceneDrag(pos.x, pos.y);
+      e.preventDefault();
+      return;
+    }
+
+    const endXSpring = endXBase + state.x * pxPerMeter;
+    if (Math.abs(pos.x - endXSpring) < 45){
+      isDraggingSpring = true;
+      e.preventDefault();
+    }
+  }, { passive: false });
+
+  window.addEventListener('touchmove', (e) => {
+    if (!isDraggingSpring && !isDraggingSlider) return;
+    const pos = getTouchPos(e);
+    handleSceneDrag(pos.x, pos.y);
+    e.preventDefault();
+  }, { passive: false });
+
+  window.addEventListener('touchend', () => {
+    isDraggingSpring = false;
+    isDraggingSlider = false;
+  });
+
+  sceneResetBtn.addEventListener('click', () => {
+    if (state.animating) return;
+    if (state.mode !== 'explore') return;
+    
+    if (Math.abs(state.x) > 0.01) {
+      startOscillation();
+    } else {
+      state.x = 0;
+      state.F = 0;
+      state.pointClicked = false;
+      updateUI();
+    }
+  });
+
+  function drawSupport3D(x, y){
+    const top = y - 95, bot = y + 95, w = 30;
+    
+    sctx.save();
+    sctx.strokeStyle = 'rgba(30,45,75,.55)';
+    sctx.lineWidth = 2;
+    sctx.beginPath(); 
+    sctx.rect(x - w, top, w, bot - top);
+    sctx.clip();
+
+    for (let i = 0; i < 12; i++){
+      const yy = top + i * 20;
+      sctx.beginPath();
+      sctx.moveTo(x - w, yy);
+      sctx.lineTo(x + 10, yy + 12);
+      sctx.stroke();
+    }
+    sctx.restore();
+
+    const grad = sctx.createLinearGradient(x - w, 0, x + 4, 0);
+    grad.addColorStop(0, '#6b7fa6');
+    grad.addColorStop(0.5, '#8ea3c9');
+    grad.addColorStop(1, '#5e7399');
+    sctx.fillStyle = grad;
+    sctx.fillRect(x - w, top, w, bot - top);
+
+    sctx.fillStyle = '#3a4a6a';
+    sctx.beginPath();
+    sctx.moveTo(x, top);
+    sctx.lineTo(x + 6, top);
+    sctx.lineTo(x + 6, bot);
+    sctx.lineTo(x, bot);
+    sctx.closePath();
+    sctx.fill();
+  }
+
+  function drawArrow3D(x0, y0, x1, y1, colorLight, colorDark, width){
+    const dx = x1 - x0, dy = y1 - y0;
+    const len = Math.hypot(dx, dy) || 1;
+    const ux = dx / len, uy = dy / len;
+    const head = 18;
+    const wing = 9;
+
+    sctx.save();
+    sctx.strokeStyle = 'rgba(0,0,0,.18)';
+    sctx.fillStyle = 'rgba(0,0,0,.18)';
+    sctx.lineWidth = width + 2;
+    sctx.lineCap = 'round';
+    sctx.beginPath();
+    sctx.moveTo(x0 + 3, y0 + 5);
+    sctx.lineTo(x1 - ux * head * 0.9 + 3, y1 - uy * head * 0.9 + 5);
+    sctx.stroke();
+    sctx.beginPath();
+    sctx.moveTo(x1 + 3, y1 + 5);
+    sctx.lineTo(x1 - ux * head + uy * wing + 3, y1 - uy * head - ux * wing + 5);
+    sctx.lineTo(x1 - ux * head - uy * wing + 3, y1 - uy * head + ux * wing + 5);
+    sctx.closePath();
+    sctx.fill();
+    sctx.restore();
+
+    sctx.strokeStyle = colorDark;
+    sctx.fillStyle = colorDark;
+    sctx.lineWidth = width + 2;
+    sctx.lineCap = 'round';
+    sctx.beginPath();
+    sctx.moveTo(x0, y0 + 1.5);
+    sctx.lineTo(x1 - ux * head * 0.9, y1 - uy * head * 0.9 + 1.5);
+    sctx.stroke();
+    sctx.beginPath();
+    sctx.moveTo(x1, y1 + 1.5);
+    sctx.lineTo(x1 - ux * head + uy * wing, y1 - uy * head - ux * wing + 1.5);
+    sctx.lineTo(x1 - ux * head - uy * wing, y1 - uy * head + ux * wing + 1.5);
+    sctx.closePath();
+    sctx.fill();
+
+    sctx.strokeStyle = colorLight;
+    sctx.fillStyle = colorLight;
+    sctx.lineWidth = width;
+    sctx.beginPath();
+    sctx.moveTo(x0, y0);
+    sctx.lineTo(x1 - ux * head * 0.9, y1 - uy * head * 0.9);
+    sctx.stroke();
+    sctx.beginPath();
+    sctx.moveTo(x1, y1);
+    sctx.lineTo(x1 - ux * head + uy * wing, y1 - uy * head - ux * wing);
+    sctx.lineTo(x1 - ux * head - uy * wing, y1 - uy * head + ux * wing);
+    sctx.closePath();
+    sctx.fill();
+
+    sctx.strokeStyle = 'rgba(255,255,255,.6)';
+    sctx.lineWidth = 2;
+    sctx.beginPath();
+    sctx.moveTo(x0, y0 - width * 0.25);
+    sctx.lineTo(x1 - ux * head * 1.1, y1 - uy * head * 1.1 - width * 0.25);
+    sctx.stroke();
+  }
+
+  function drawVecLabel(text, cx, cy, color){
+    sctx.font = 'bold 18px "Segoe UI", Arial';
+    sctx.textAlign = 'center';
+    sctx.textBaseline = 'middle';
+    sctx.save();
+    sctx.shadowColor = 'rgba(255,255,255,.9)';
+    sctx.shadowBlur = 4;
+    sctx.fillStyle = color;
+    sctx.fillText(text, cx, cy);
+    sctx.restore();
+    sctx.fillStyle = color;
+    sctx.fillText(text, cx, cy);
+  }
+
+  /* ---------- ГРАФИК ---------- */
+  const gW = graph.width, gH = graph.height;
+  const padL = 54, padR = 24, padT = 28, padB = 48;
+  const plotW = gW - padL - padR;
+  const plotH = gH - padT - padB;
+
+  function gx(xAbs){ return padL + (xAbs / X_MAX_GRAPH) * plotW; }
+  function gy(F){ return padT + plotH - (F / F_MAX_GRAPH) * plotH; }
+
+  function drawGraph(){
+    gctx.clearRect(0, 0, gW, gH);
+    gctx.fillStyle = '#141824';
+    gctx.fillRect(0, 0, gW, gH);
+
+    gctx.strokeStyle = 'rgba(255,255,255,.06)';
+    gctx.lineWidth = 1;
+    for (let i = 1; i <= 4; i++){
+      const yy = padT + (plotH / 5) * i;
+      gctx.beginPath(); gctx.moveTo(padL, yy); gctx.lineTo(padL + plotW, yy); gctx.stroke();
+    }
+
+    gctx.strokeStyle = '#6b7ca8';
+    gctx.lineWidth = 2;
+    gctx.beginPath();
+    gctx.moveTo(padL, padT + plotH);
+    gctx.lineTo(padL, padT);
+    gctx.moveTo(padL, padT + plotH);
+    gctx.lineTo(padL + plotW, padT + plotH);
+    gctx.stroke();
+
+    gctx.fillStyle = '#6b7ca8';
+    gctx.beginPath();
+    gctx.moveTo(padL, padT);
+    gctx.lineTo(padL - 6, padT + 12);
+    gctx.lineTo(padL + 6, padT + 12);
+    gctx.closePath(); gctx.fill();
+    gctx.beginPath();
+    gctx.moveTo(padL + plotW, padT + plotH);
+    gctx.lineTo(padL + plotW - 12, padT + plotH - 6);
+    gctx.lineTo(padL + plotW - 12, padT + plotH + 6);
+    gctx.closePath(); gctx.fill();
+
+    // Подписи осей БЕЗ значков модуля
+    gctx.fillStyle = '#a7b4cf';
+    gctx.font = 'bold 16px "Segoe UI", Arial';
+    gctx.textAlign = 'left';
+    gctx.textBaseline = 'top';
+    gctx.fillText('Fупр, Н', padL + 10, padT + 4);
+    gctx.textAlign = 'right';
+    gctx.textBaseline = 'top';
+    gctx.fillText('x, м', padL + plotW, padT + plotH + 10);
+
+    gctx.save();
+    gctx.shadowColor = 'rgba(255,106,61,.6)';
+    gctx.shadowBlur = 8;
+    gctx.strokeStyle = '#FF6A3D';
+    gctx.lineWidth = 3;
+    gctx.beginPath();
+    const k = state.k;
+    const xEnd = Math.min(X_MAX_GRAPH, F_MAX_GRAPH / k);
+    gctx.moveTo(gx(0), gy(0));
+    gctx.lineTo(gx(xEnd), gy(k * xEnd));
+    gctx.stroke();
+    gctx.restore();
+
+    if (state.animating) return;
+
+    const px = gx(Math.abs(state.x));
+    const py = gy(Math.min(state.F, F_MAX_GRAPH));
+    
+    const isVisible = Math.abs(state.x) <= X_MAX_GRAPH && state.F <= F_MAX_GRAPH;
+
+    if (state.pointClicked && Math.abs(state.x) > 1e-6 && isVisible){
+      gctx.strokeStyle = '#3366FF';
+      gctx.setLineDash([5, 4]);
+      gctx.lineWidth = 1.5;
+      gctx.beginPath();
+      gctx.moveTo(px, py);
+      gctx.lineTo(px, padT + plotH);
+      gctx.stroke();
+      gctx.beginPath();
+      gctx.moveTo(px, py);
+      gctx.lineTo(padL, py);
+      gctx.stroke();
+      gctx.setLineDash([]);
+
+      gctx.fillStyle = '#f2f6ff';
+      gctx.font = 'bold 16px "Segoe UI", Arial';
+      gctx.textAlign = 'center';
+      gctx.textBaseline = 'top';
+      gctx.fillText(fmt(Math.abs(state.x), 2), px, padT + plotH + 8);
+      gctx.textAlign = 'right';
+      gctx.textBaseline = 'middle';
+      gctx.fillText(Math.round(state.F), padL - 8, py);
+    }
+
+    if (isVisible) {
+      gctx.save();
+      gctx.shadowColor = 'rgba(51,102,255,.8)';
+      gctx.shadowBlur = 12;
+      const tgr = gctx.createRadialGradient(px - 2, py - 2, 1, px, py, 9);
+      tgr.addColorStop(0, '#a6c2ff');
+      tgr.addColorStop(1, '#3366FF');
+      gctx.fillStyle = tgr;
+      gctx.beginPath();
+      gctx.arc(px, py, 9, 0, Math.PI * 2);
+      gctx.fill();
+      gctx.restore();
+      gctx.strokeStyle = '#ffffff';
+      gctx.lineWidth = 2;
+      gctx.beginPath();
+      gctx.arc(px, py, 9, 0, Math.PI * 2);
+      gctx.stroke();
+    }
+  }
+
+  graph.addEventListener('click', (e) => {
+    if (state.mode !== 'explore') return;
+    if (state.animating) return;
+    const rect = graph.getBoundingClientRect();
+    const mx = (e.clientX - rect.left) * (graph.width / rect.width);
+    const my = (e.clientY - rect.top) * (graph.height / rect.height);
+    const px = gx(Math.abs(state.x)), py = gy(Math.min(state.F, F_MAX_GRAPH));
+    if (Math.hypot(mx - px, my - py) < 20){
+      state.pointClicked = !state.pointClicked;
+      updateUI();
+    }
+  });
+
+  /* ---------- ЗАДАНИЕ ---------- */
+  btnStart.addEventListener('click', () => {
+    state.mode = 'task';
+    stopOscillation();
+    state.x = 0;
+    state.F = 0;
+    btnStart.style.display = 'none';
+    btnRefresh.style.display = 'block';
+    taskContent.style.display = 'flex';
+    taskMsg.textContent = '';
+    taskMsg.className = 'msg';
+    
+    let xVal, kVal, fVal;
+    do {
+      xVal = Math.round(Math.random() * 60 + 10) / 100;
+      const minK = Math.ceil(50 / xVal);
+      const maxK = Math.floor(200 / xVal);
+      if (minK > maxK) continue;
+      
+      kVal = Math.floor(Math.random() * (maxK - minK + 1)) + minK;
+      fVal = kVal * xVal;
+    } while (Math.abs(fVal - Math.round(fVal)) > 0.001 || fVal < 5 || fVal > 100);
+    
+    state.x = xVal;
+    state.k = kVal;
+    state.F = Math.round(fVal);
+    state.pointClicked = true;
+    
+    inputF.value = '';
+    inputX.value = '';
+    inputK.value = '';
+    
+    updateUI();
+  });
+
+  btnRefresh.addEventListener('click', () => {
+    state.mode = 'explore';
+    stopOscillation();
+    state.x = 0;
+    state.k = 100;
+    state.F = 0;
+    state.pointClicked = false;
+    
+    btnStart.style.display = 'block';
+    btnRefresh.style.display = 'none';
+    taskContent.style.display = 'none';
+    taskMsg.textContent = '';
+    taskMsg.className = 'msg';
+    
+    updateUI();
+  });
+
+  btnCheck.addEventListener('click', () => {
+    const rawF = inputF.value.trim();
+    const rawX = inputX.value.trim();
+    const rawK = inputK.value.trim();
+
+    // Проверка на пустые поля
+    if (!rawF || !rawX || !rawK) {
+      playSound('fail');
+      taskMsg.textContent = 'Заполни все поля';
+      taskMsg.className = 'msg error';
+      taskPanel.classList.add('flash-red');
+      setTimeout(() => taskPanel.classList.remove('flash-red'), 1500);
+      return;
+    }
+
+    const ansF = parseFloat(rawF.replace(',', '.'));
+    const ansX = parseFloat(rawX.replace(',', '.'));
+    const ansK = parseFloat(rawK.replace(',', '.'));
+
+    // Проверка на невалидные числа, нули и отрицательные значения
+    if (
+      isNaN(ansF) || isNaN(ansX) || isNaN(ansK) ||
+      ansF <= 0 || ansX <= 0 || ansK <= 0
+    ) {
+      playSound('fail');
+      taskMsg.textContent = 'Значения должны быть больше нуля';
+      taskMsg.className = 'msg error';
+      taskPanel.classList.add('flash-red');
+      setTimeout(() => taskPanel.classList.remove('flash-red'), 1500);
+      return;
+    }
+    
+    const isF = Math.abs(ansF - state.F) < 0.1;
+    const isX = Math.abs(ansX - Math.abs(state.x)) < 0.01;
+    const isK = Math.abs(ansK - state.k) < 1;
+    
+    if (isF && isX && isK) {
+      playSound('success');
+      taskMsg.textContent = 'Верно! Молодец!';
+      taskMsg.className = 'msg success';
+      taskPanel.classList.add('flash-green');
+      setTimeout(() => taskPanel.classList.remove('flash-green'), 1500);
+    } else {
+      playSound('fail');
+      taskMsg.textContent = 'Попробуй еще раз';
+      taskMsg.className = 'msg error';
+      taskPanel.classList.add('flash-red');
+      setTimeout(() => taskPanel.classList.remove('flash-red'), 1500);
+    }
+  });
+
+  updateUI();
+})();
+</script>
+</body>
+</html>
